@@ -1,0 +1,6 @@
+{
+  "name": "WanderWise",
+  "description": "A sophisticated travel planning and discovery application featuring collaborative planning, shared memories, and smart expense tracking.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": []
+}

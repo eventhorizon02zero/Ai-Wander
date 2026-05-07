@@ -26,21 +26,37 @@ export type Screen =
 
 export interface Trip {
   id: string;
-  tabIndex: number;
+  user_id: string;
   title: string;
-  date: string;
+  start_date: string;
+  end_date: string;
   duration: string;
   status: string;
-  img: string;
+  image_url: string;
+  tab_index: number;
+  created_at: string;
 }
 
 export interface Notification {
-  id: number;
-  type: 'system' | 'trip';
+  id: string;
+  user_id: string;
+  type: 'system' | 'trip' | 'billing';
   title: string;
   content: string;
-  time: string;
-  unread: boolean;
+  is_unread: boolean;
+  created_at: string;
+}
+
+export interface Expense {
+  id: string;
+  trip_id: string;
+  user_id: string;
+  amount: number;
+  currency: string;
+  category: string;
+  description: string;
+  date: string;
+  is_scanned: boolean;
 }
 
 export interface Category {

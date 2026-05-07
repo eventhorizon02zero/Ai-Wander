@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { motion } from 'motion/react';
 import { 
   ArrowLeft, 
   Search, 
   Sparkles, 
   CheckCircle2, 
-  ArrowRight 
+  ArrowRight,
+  FileText
 } from 'lucide-react';
 
 interface LedgerImportScreenProps {
@@ -16,9 +17,25 @@ interface LedgerImportScreenProps {
 export const LedgerImportScreen = ({ onBack, onImportComplete }: LedgerImportScreenProps) => {
   const [analyzing, setAnalyzing] = useState(false);
   const [step, setStep] = useState(1);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleConnect = (platform: string) => {
+    // In a real web environment, we'd trigger an OAuth flow or a file picker
+    // Since direct "bill export" API doesn't exist for web, we use file import
+    if (fileInputRef.current) {
+      fileInputRef.current.click();
+    }
+  };
+
+  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      startAnalysis();
+    }
+  };
 
   const startAnalysis = () => {
     setAnalyzing(true);
+    // Simulate AI processing the real file
     setTimeout(() => {
       setStep(2);
       setAnalyzing(false);
@@ -27,6 +44,14 @@ export const LedgerImportScreen = ({ onBack, onImportComplete }: LedgerImportScr
 
   return (
     <div className="h-full min-h-screen bg-surface animate-in slide-in-from-bottom-4 duration-500 pb-20">
+      <input 
+        type="file" 
+        ref={fileInputRef} 
+        className="hidden" 
+        accept=".csv,.pdf,.jpg,.png" 
+        onChange={onFileChange}
+      />
+      
       <header className="p-6 flex items-center gap-4 border-b border-surface-variant/30 sticky top-0 bg-white/80 backdrop-blur-xl z-40">
         <button onClick={onBack} className="p-2 -ml-2 rounded-full hover:bg-primary/5 text-primary transition-colors">
           <ArrowLeft size={24} />
@@ -42,22 +67,27 @@ export const LedgerImportScreen = ({ onBack, onImportComplete }: LedgerImportScr
                 <Search size={40} />
               </div>
               <h2 className="text-3xl font-black text-on-surface">自动同步支出</h2>
-              <p className="text-on-surface-variant font-medium leading-relaxed">连接您的支付账户，AI 将自动识别行程相关的支出并进行智能分类。</p>
+              <p className="text-on-surface-variant font-medium leading-relaxed">上传您的账单文件或截图，AI 将自动识别行程相关的支出并进行智能分类。</p>
             </div>
 
             <div className="grid grid-cols-1 gap-4">
               {[
-                { name: 'WeChat Pay 微信支付', color: 'bg-[#07C160]', sub: '已获得 200+ 万用户的信任' },
-                { name: 'Alipay 支付宝', color: 'bg-[#1677FF]', sub: '官方接口 实时同步' }
+                { name: 'WeChat Pay 微信支付', color: 'bg-[#07C160]', sub: '点击上传导出的账单 (CSV/截图)' },
+                { name: 'Alipay 支付宝', color: 'bg-[#1677FF]', sub: '点击上传导出的账单 (CSV/截图)' }
               ].map((plat, i) => (
-                <button key={i} onClick={startAnalysis} disabled={analyzing} className="relative group overflow-hidden p-8 rounded-[2rem] border border-outline-variant/30 bg-white hover:border-primary transition-all text-left shadow-sm active:scale-[0.98]">
+                <button 
+                  key={i} 
+                  onClick={() => handleConnect(plat.name)} 
+                  disabled={analyzing} 
+                  className="relative group overflow-hidden p-8 rounded-[2rem] border border-outline-variant/30 bg-white hover:border-primary transition-all text-left shadow-sm active:scale-[0.98]"
+                >
                   <div className={`absolute top-0 right-0 w-24 h-full ${plat.color} opacity-[0.03] group-hover:opacity-[0.08] transition-all`} />
                   <div className="flex justify-between items-center relative z-10">
                     <div>
                       <h3 className="text-xl font-black text-on-surface">{plat.name}</h3>
                       <p className="text-xs text-on-surface-variant font-bold mt-1 uppercase tracking-widest">{plat.sub}</p>
                     </div>
-                    <ArrowRight size={24} className="text-outline-variant group-hover:text-primary transition-colors group-hover:translate-x-1" />
+                    <FileText size={24} className="text-outline-variant group-hover:text-primary transition-colors group-hover:translate-x-1" />
                   </div>
                 </button>
               ))}

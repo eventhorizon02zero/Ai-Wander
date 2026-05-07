@@ -22,7 +22,7 @@ export const BottomNav = ({ active, onChange }: BottomNavProps) => {
   ];
 
   return (
-    <nav className="fixed bottom-6 left-5 right-5 z-50 rounded-full bg-white/80 dark:bg-surface-container/80 backdrop-blur-2xl border border-white/30 shadow-[0_8px_30px_rgba(0,0,0,0.08)] flex justify-around items-center h-16 max-w-md mx-auto md:hidden">
+    <nav className="fixed bottom-6 left-5 right-5 z-50 rounded-full bg-white/80 dark:bg-surface-container/80 backdrop-blur-2xl border border-white/30 shadow-[0_8px_30px_rgba(0,0,0,0.08)] flex justify-around items-center h-16 max-w-md mx-auto">
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = active === tab.id;

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { 
   X, 
@@ -18,10 +18,37 @@ interface ExpenseScannerScreenProps {
 
 export const ExpenseScannerScreen = ({ onBack, onConfirm }: ExpenseScannerScreenProps) => {
   const [scanning, setScanning] = useState(true);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => setScanning(false), 2000);
-    return () => clearTimeout(timer);
+    const startCamera = async () => {
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          const stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: 'environment' }, 
+            audio: false 
+          });
+          streamRef.current = stream;
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        }
+      } catch (err) {
+        console.error("Camera access failed", err);
+      }
+    };
+
+    startCamera();
+    
+    const timer = setTimeout(() => setScanning(false), 3000);
+    
+    return () => {
+      clearTimeout(timer);
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
+    };
   }, []);
 
   return (
@@ -41,12 +68,16 @@ export const ExpenseScannerScreen = ({ onBack, onConfirm }: ExpenseScannerScreen
       </header>
 
       <main className="flex-1 relative w-full h-full">
-        <img 
-          alt="Scanner" 
-          className="w-full h-full object-cover opacity-80" 
-          src="https://lh3.googleusercontent.com/aida-public/AB6AXuB8MrddLg4COaXUR9fU_Mi6bTfBVATS9LxNSrX3S1907CQ_A08hg3aKcZTE_0HrVAYTplP4a2tRpVVFg4p_eGXUw5yVPyei9O3JySopaYrOnzZazzBPMGIbfgiqIWp0RNTTpQ4wBYUaJs2S4e6-XDHskVj82o6ymJgwh_zFDUDTCURx5oQzQKDU7tXSW7bAyCOqlVnBJw1V_mkKyBug6MhinV7Wwlt5DUer9R-ujiLZXhf99Qrbw5EttcVakyMyLP6qjaTrkyJ7NcZf" 
+        {/* Real Camera Preview */}
+        <video 
+          ref={videoRef} 
+          autoPlay 
+          playsInline 
+          className="w-full h-full object-cover" 
+          style={{ opacity: scanning ? 1 : 0.6, transition: 'opacity 0.5s' }}
         />
-        <div className="absolute inset-0 bg-black/40 pointer-events-none" />
+        
+        <div className="absolute inset-0 bg-black/20 pointer-events-none" />
         
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="w-3/4 aspect-[3/4] border-2 border-white/30 rounded-2xl relative">
@@ -101,7 +132,7 @@ export const ExpenseScannerScreen = ({ onBack, onConfirm }: ExpenseScannerScreen
           <div className="space-y-4 mb-10">
             <div className="bg-surface-container-low rounded-2xl p-6 border border-outline-variant/30 flex items-baseline gap-2">
               <span className="text-2xl font-bold text-on-surface-variant">¥</span>
-              <input className="bg-transparent border-none outline-none text-5xl font-bold text-on-surface w-full p-0 focus:ring-0" value="120.00" readOnly />
+              <input className="bg-transparent border-none outline-none text-5xl font-bold text-on-surface w-full p-0 focus:ring-0" defaultValue="120.00" />
             </div>
 
             <div className="grid grid-cols-2 gap-3">

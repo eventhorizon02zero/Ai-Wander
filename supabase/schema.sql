@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS public.trips (
   duration TEXT,
   status TEXT DEFAULT '即将开始',
   image_url TEXT,
+  tab_index INTEGER DEFAULT 0,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -66,6 +67,3 @@ CREATE POLICY "Users can update own trips." ON public.trips FOR UPDATE USING (au
 CREATE POLICY "Users can view own notifications." ON public.notifications FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can view own expenses." ON public.expenses FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can create own expenses." ON public.expenses FOR INSERT WITH CHECK (auth.uid() = user_id);
-
--- Storage bucket for Trip Images
--- (You would create this in the Supabase Dashboard)

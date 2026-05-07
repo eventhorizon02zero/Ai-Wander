@@ -21,8 +21,15 @@ interface HomeScreenProps {
 export const HomeScreen = ({ onNavigate, onBell, trips, notifications }: HomeScreenProps) => {
   const [activeTab, setActiveTab] = useState(0);
   
-  const getCount = (index: number) => trips.filter(t => t.tabIndex === index).length;
-  const hasUnread = notifications.some(n => n.unread);
+  const getCount = (index: number) => trips.filter(t => t.tab_index === index).length;
+  const hasUnread = notifications.some(n => n.is_unread);
+
+  const formatDateRange = (start: string, end: string) => {
+    if (!start) return '待定';
+    const s = new Date(start).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' });
+    const e = end ? new Date(end).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) : '';
+    return e ? `${s} - ${e}` : s;
+  };
 
   return (
     <div className="flex flex-col gap-6 p-container-margin animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
@@ -67,11 +74,11 @@ export const HomeScreen = ({ onNavigate, onBell, trips, notifications }: HomeScr
             className="space-y-4"
           >
             {trips
-              .filter(item => item.tabIndex === activeTab)
+              .filter(item => item.tab_index === activeTab)
               .map(item => (
                 <article key={item.id} onClick={() => onNavigate('itinerary', item.id)} className="group glass-card rounded-3xl overflow-hidden flex flex-col md:flex-row hover:shadow-lg transition-all duration-300 cursor-pointer border border-white/20">
                   <div className="relative w-full md:w-48 h-40 md:h-auto shrink-0 overflow-hidden">
-                    <img alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" src={item.img} />
+                    <img alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" src={item.image_url || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80'} />
                   </div>
                   <div className="p-5 flex flex-col justify-between flex-grow gap-4">
                     <div className="flex justify-between items-start">
@@ -90,7 +97,7 @@ export const HomeScreen = ({ onNavigate, onBell, trips, notifications }: HomeScr
                       <h3 className="text-2xl font-bold text-on-surface mb-1">{item.title}</h3>
                       <div className="mt-2 flex items-center gap-2 text-on-surface-variant text-[10px] font-bold uppercase tracking-wider">
                         <Calendar size={14} />
-                        <span>{item.date}</span>
+                        <span>{formatDateRange(item.start_date, item.end_date)}</span>
                         <span className="opacity-30 mx-1">•</span>
                         <span>{item.duration}</span>
                       </div>
@@ -110,7 +117,7 @@ export const HomeScreen = ({ onNavigate, onBell, trips, notifications }: HomeScr
                 </article>
               ))
             }
-            {trips.filter(item => item.tabIndex === activeTab).length === 0 && (
+            {trips.filter(item => item.tab_index === activeTab).length === 0 && (
               <div className="flex flex-col items-center justify-center py-20 text-on-surface-variant opacity-60">
                 <Archive size={48} className="mb-4" />
                 <p>暂无此类行程</p>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   X, 
@@ -19,7 +19,7 @@ import { Trip } from '../types';
 
 interface CreateScreenProps {
   onClose: () => void;
-  onPublish: (trip: Trip) => void;
+  onPublish: (trip: Partial<Trip>) => Promise<void>;
 }
 
 export const CreateScreen = ({ onClose, onPublish }: CreateScreenProps) => {
@@ -27,64 +27,85 @@ export const CreateScreen = ({ onClose, onPublish }: CreateScreenProps) => {
   const [success, setSuccess] = useState(false);
   const [showWhoModal, setShowWhoModal] = useState(false);
   const [content, setContent] = useState('');
+  
+  const [cameraActive, setCameraActive] = useState(false);
+  const [location, setLocation] = useState<{lat: number, lng: number} | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
-  const requestPermission = async (type: string) => {
+  const startCamera = async () => {
     try {
-      if (type === 'camera') {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          alert('抱歉，您的浏览器不支持摄像头访问或权限受限');
-          return;
-        }
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        stream.getTracks().forEach(track => track.stop());
-        alert('摄像头与麦克风权限已获准');
-      } else if (type === 'location') {
-        if (!navigator.geolocation) {
-          alert('抱歉，您的浏览器不支持地理位置获取');
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            alert(`地理位置获取成功: ${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)}`);
-          },
-          (err) => {
-            alert(`地理位置获取失败: ${err.message}`);
-          }
-        );
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('抱歉，您的浏览器不支持摄像头访问');
+        return;
       }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      setCameraActive(true);
     } catch (err: any) {
-      alert(`权限请求失败: ${err.message}`);
+      alert(`无法访问摄像头: ${err.message}`);
     }
   };
 
-  const handlePublish = () => {
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  };
+
+  const requestLocation = () => {
+    if (!navigator.geolocation) {
+      alert('抱歉，您的浏览器不支持地理位置获取');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        alert(`地理位置获取成功: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`);
+      },
+      (err) => {
+        alert(`地理位置获取失败: ${err.message}`);
+      }
+    );
+  };
+
+  const handlePublish = async () => {
     if (!content.trim()) {
       alert('请输入一些内容');
       return;
     }
     setPublishing(true);
-    setTimeout(() => {
-      onPublish({
-        id: Date.now().toString(),
-        tabIndex: 1, 
-        title: content.slice(0, 10) + '...',
-        date: new Date().toLocaleDateString(),
-        duration: '1天',
+    try {
+      await onPublish({
+        title: content.slice(0, 15) + (content.length > 15 ? '...' : ''),
+        start_date: new Date().toISOString().split('T')[0],
+        end_date: new Date(Date.now() + 86400000).toISOString().split('T')[0],
+        duration: '1 天',
         status: '即将开始',
-        img: 'https://images.unsplash.com/photo-1549117621-3957297e61da?auto=format&fit=crop&q=80&w=2000'
+        tab_index: 1,
+        image_url: 'https://images.unsplash.com/photo-1549117621-3957297e61da?auto=format&fit=crop&q=80&w=2000'
       });
-      setPublishing(false);
       setSuccess(true);
+      stopCamera();
       setTimeout(() => {
         onClose();
       }, 2000);
-    }, 1500);
+    } catch (error) {
+      alert('发布失败，请检查网络连接');
+    } finally {
+      setPublishing(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-[60] bg-white flex flex-col animate-in slide-in-from-bottom duration-500">
       <header className="p-6 flex justify-between items-center border-b border-surface-variant/30">
-        <button onClick={onClose} className="p-2 -ml-2 rounded-full hover:bg-black/5 text-on-surface">
+        <button onClick={() => { stopCamera(); onClose(); }} className="p-2 -ml-2 rounded-full hover:bg-black/5 text-on-surface">
           <X size={24} />
         </button>
         <h2 className="text-xl font-bold flex items-center gap-2">
@@ -114,16 +135,27 @@ export const CreateScreen = ({ onClose, onPublish }: CreateScreenProps) => {
       </AnimatePresence>
 
       <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
-        <textarea 
-          placeholder="分享此刻的旅行惊喜..." 
-          className="w-full text-xl font-medium placeholder:text-outline-variant/60 border-none outline-none resize-none bg-transparent min-h-[120px]"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-        />
+        {cameraActive ? (
+          <div className="relative h-64 bg-black rounded-3xl overflow-hidden shadow-inner">
+            <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
+            <button 
+              onClick={stopCamera}
+              className="absolute top-4 right-4 p-2 bg-black/40 text-white rounded-full backdrop-blur-md"
+            >
+              <X size={20} />
+            </button>
+          </div>
+        ) : (
+          <textarea 
+            placeholder="分享此刻的旅行惊喜..." 
+            className="w-full text-xl font-medium placeholder:text-outline-variant/60 border-none outline-none resize-none bg-transparent min-h-[120px]"
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+          />
+        )}
 
         <div className="grid grid-cols-2 gap-4">
           <button 
-            onClick={() => requestPermission('camera')}
             className="h-40 bg-surface-container-low rounded-3xl border-2 border-dashed border-outline-variant/30 flex flex-col items-center justify-center gap-3 text-on-surface-variant hover:border-primary/30 hover:bg-primary/5 transition-all"
           >
             <div className="w-12 h-12 rounded-full bg-white shadow-sm flex items-center justify-center text-primary">
@@ -132,7 +164,7 @@ export const CreateScreen = ({ onClose, onPublish }: CreateScreenProps) => {
             <span className="text-sm font-bold">照片 / 视频</span>
           </button>
           <button 
-            onClick={() => requestPermission('camera')}
+            onClick={startCamera}
             className="h-40 bg-surface-container-low rounded-3xl border-2 border-dashed border-outline-variant/30 flex flex-col items-center justify-center gap-3 text-on-surface-variant hover:border-primary/30 hover:bg-primary/5 transition-all"
           >
             <div className="w-12 h-12 rounded-full bg-white shadow-sm flex items-center justify-center text-primary">
@@ -144,7 +176,7 @@ export const CreateScreen = ({ onClose, onPublish }: CreateScreenProps) => {
 
         <div className="flex flex-col gap-2 mt-4">
           {[
-            { icon: MapPin, title: '你在哪里？', value: '点击搜索地点', action: () => requestPermission('location') },
+            { icon: MapPin, title: '你在哪里？', value: location ? `${location.lat.toFixed(2)}, ${location.lng.toFixed(2)}` : '点击获取位置', action: requestLocation },
             { icon: Users, title: '和谁一起？', value: '标记行程伙伴', action: () => setShowWhoModal(true) },
             { icon: NotebookPen, title: '所属行程', value: '京都隐秘之旅' },
             { icon: LayoutGrid, title: '加入相册', value: '2023 冬季回忆' }
@@ -184,22 +216,6 @@ export const CreateScreen = ({ onClose, onPublish }: CreateScreenProps) => {
                 </div>
                 读取微信/系统好友
               </button>
-              <div className="py-4 border-t border-surface-variant/30">
-                <p className="text-xs font-bold text-on-surface-variant mb-4 flex items-center gap-2">
-                   <Users size={14} />
-                   常用伙伴
-                </p>
-                <div className="grid grid-cols-4 gap-4">
-                  {[1,2,3,4].map(i => (
-                    <div key={i} className="flex flex-col items-center gap-1 group cursor-pointer">
-                      <div className="w-12 h-12 rounded-full border-2 border-white bg-surface-container-highest overflow-hidden shadow-sm group-hover:ring-2 group-hover:ring-primary transition-all">
-                        <img src={`https://i.pravatar.cc/150?u=contact-${i}`} alt="Avatar" className="w-full h-full object-cover" />
-                      </div>
-                      <span className="text-[10px] font-bold">好友 {i}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
           </motion.div>
         </div>
